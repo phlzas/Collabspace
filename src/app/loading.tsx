@@ -1,0 +1,1 @@
+export default function Loading(){return <main className="app-main"><div className="page-heading"><div><span className="skeleton-line short"/><span className="skeleton-line"/></div></div><div className="stat-grid">{[1,2,3,4].map((n)=><div className="stat-card" key={n}><span className="skeleton-line short"/><span className="skeleton-line"/></div>)}</div></main>}
