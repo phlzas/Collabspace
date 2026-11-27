@@ -7,10 +7,19 @@ export const meetingsService = {
     });
   },
 
+  get(id: string): Promise<unknown> {
+    return request<unknown>(`/meetings/${encodeURIComponent(id)}`, { mockKey: "meetings" });
+  },
+
   create(payload: {
+    project_id: string;
     title: string;
-    starts_at: string;
-    participants: string[];
+    description?: string;
+    meeting_date: string;
+    start_time: string;
+    end_time: string;
+    attendee_ids: string[];
+    meeting_link?: string;
   }): Promise<unknown> {
     return request<unknown>("/meetings", {
       method: "POST",
