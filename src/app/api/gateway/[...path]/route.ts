@@ -42,15 +42,19 @@ interface RouteContext {
 }
 
 async function forward(request: NextRequest, context: RouteContext, method: HttpMethod) {
+  const { path } = await context.params;
+  const route = path.join("/");
+  const isPublicAuthPath =
+    route === "auth/register" || route === "auth/social/google/redirect";
+
   const token = request.cookies.get(TOKEN_COOKIE)?.value ?? null;
-  if (token === null || token.length === 0) {
+  if (!isPublicAuthPath && (token === null || token.length === 0)) {
     return NextResponse.json(
       { success: false, message: "Unauthorized", data: null },
       { status: 401 },
     );
   }
 
-  const { path } = await context.params;
   const contentType = request.headers.get("content-type");
   const isMultipart = contentType?.includes("multipart/form-data") === true;
 
