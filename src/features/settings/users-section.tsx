@@ -6,13 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RecordsTable } from "@/components/common/records-table";
 import { records } from "@/lib/api/services/workspace";
@@ -63,24 +57,16 @@ export function UsersSection() {
         </label>
         <div className="grid gap-2">
           <Label htmlFor="users-role">Workspace role</Label>
-          <Select
+          <SearchableSelect
+            id="users-role"
+            aria-label="Workspace role"
+            options={ROLES.map((item) => ({ value: item, label: item }))}
             value={role}
             onValueChange={(value) => {
               const parsed = parseRole(value);
               if (parsed !== null) setRole(parsed);
             }}
-          >
-            <SelectTrigger id="users-role">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {ROLES.map((item) => (
-                <SelectItem key={item} value={item}>
-                  {item}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          />
         </div>
         <FormStatus
           error={
