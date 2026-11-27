@@ -1,27 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import {
-  Bell,
-  ChevronDown,
-  KeyRound,
-  LogOut,
-  MessageCircle,
-  Settings2,
-  UserRound,
-  Video,
-} from "lucide-react";
+import { ChevronDown, KeyRound, LogOut, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { User } from "@/types/entities";
 
 const settingsLinks = [
-  { href: "/settings/profile", label: "Profile", icon: UserRound },
+  { href: "/profile", label: "Profile", icon: UserRound },
   { href: "/settings/password", label: "Password", icon: KeyRound },
-  { href: "/settings/notifications", label: "Notifications", icon: Bell },
-  { href: "/settings/workspace", label: "Workspace settings", icon: Settings2 },
-  { href: "/settings/meetings", label: "Meeting settings", icon: Video },
-  { href: "/settings/chat", label: "Chat settings", icon: MessageCircle },
 ] as const;
 
 function initials(name: string | undefined): string {

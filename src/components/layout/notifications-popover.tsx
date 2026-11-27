@@ -117,14 +117,6 @@ export function NotificationsPopover({ unread, onUnreadChange }: NotificationsPo
               ))}
             </ul>
           )}
-
-          <Link
-            className="notifications-footer"
-            href="/settings/notifications"
-            onClick={() => setOpen(false)}
-          >
-            Notification settings
-          </Link>
         </div>
       ) : null}
     </div>

@@ -39,7 +39,6 @@ export const ROLE_GATES: readonly RouteGate[] = [
   { prefix: "/settings/users", roles: ["Administrator"] },
   { prefix: "/settings/ai", roles: ["Administrator"] },
   { prefix: "/settings/audit", roles: ["Administrator", "Project Manager"] },
-  { prefix: "/settings/workspace", roles: ["Administrator"] },
   { prefix: "/settings/team", roles: ["Administrator", "Project Manager"] },
   { prefix: "/reports", roles: ["Administrator", "Project Manager"] },
   { prefix: "/meetings", roles: ["Administrator", "Project Manager", "Team Member"] },
