@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, MessageCircle, MessageSquare, Pencil, Send, X } from "lucide-react";
+import { Check, Inbox, MessageCircle, MessageSquare, MoreVertical, Pencil, Phone, Search, Send, Video, X } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeading } from "@/components/common/page-heading";
 import { chatService } from "@/lib/api/services/chat";
@@ -44,6 +44,9 @@ export function ChatView() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingBody, setEditingBody] = useState("");
   const [sending, setSending] = useState(false);
+  const [chatSearch, setChatSearch] = useState("");
+  const [messageSearch, setMessageSearch] = useState("");
+  const [showMessageSearch, setShowMessageSearch] = useState(false);
 
   useEffect(() => {
     void refresh();
@@ -60,11 +63,7 @@ export function ChatView() {
       .filter((project) => project.id.length > 0);
   }, [projectsQuery.data]);
 
-  useEffect(() => {
-    if (projectId || projects.length === 0) return;
-    const first = projects[0];
-    if (first) setProjectId(first.id);
-  }, [projects, projectId]);
+  const visibleProjects = useMemo(() => projects.filter((project) => project.name.toLowerCase().includes(chatSearch.toLowerCase())), [projects, chatSearch]);
 
   const messagesQuery = useQuery({
     queryKey: ["chat-messages", projectId],
@@ -78,8 +77,8 @@ export function ChatView() {
   }, [messagesQuery.data]);
 
   const rootMessages = useMemo(
-    () => messages.filter((message) => message.parentId === null),
-    [messages],
+    () => messages.filter((message) => message.parentId === null && message.body.toLowerCase().includes(messageSearch.toLowerCase())),
+    [messages, messageSearch],
   );
 
   const threadReplies = useMemo(
@@ -156,52 +155,36 @@ export function ChatView() {
         style={threadRoot ? { gridTemplateColumns: "240px minmax(0,1fr) 320px" } : undefined}
       >
         <aside className="chat-sidebar">
-          <label>
-            Project
-            <select
-              aria-label="Select project"
-              className="h-10 w-full rounded-control border border-input bg-surface px-3 text-sm text-foreground"
-              value={projectId}
-              onChange={(event) => {
-                setProjectId(event.target.value);
-                setThreadRootId(null);
-              }}
-            >
-              <option value="">Select a project</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="chat-sidebar-title"><h1>Chats</h1><Search size={17} /></div>
+          <label className="chat-filter"><span className="sr-only">Search chats</span><input value={chatSearch} onChange={(event) => setChatSearch(event.target.value)} placeholder="Search chats" /></label>
+          <button className={`chat-inbox-row ${projectId === "" ? "active" : ""}`} onClick={() => { setProjectId(""); setThreadRootId(null); }}><Inbox size={15} /> Inbox</button>
+          <h2 className="chat-list-heading">Project Chats</h2>
           {projectsQuery.isError && (
             <p className="form-error">Projects could not be loaded.</p>
           )}
-          <div className="chat-channel active">
-            <MessageCircle size={17} />
-            <span>
-              <b>{selectedProject?.name ?? "Project chat"}</b>
-              <small>Messages update automatically</small>
-            </span>
+          <div className="chat-project-list">
+            {visibleProjects.map((project) => <button key={project.id} className={`chat-project-row ${project.id === projectId ? "active" : ""}`} onClick={() => { setProjectId(project.id); setThreadRootId(null); }}><span className="chat-project-icon"><MessageCircle size={15} /></span><span><b>{project.name}</b><small>Public Channel</small><em>{project.id === projectId ? rootMessages.at(-1)?.body ?? "No messages yet" : "Open project conversation"}</em></span><time>{project.id === projectId && rootMessages.length ? formatTime(rootMessages.at(-1)?.createdAt ?? "") : ""}</time></button>)}
+            {!visibleProjects.length && <p className="muted">No project chats match your search.</p>}
           </div>
+          <h2 className="chat-list-heading chat-dm-heading">Direct Messages</h2>
+          <p className="chat-direct-unavailable">Direct messages need a private conversation endpoint. The available API collection only documents project messages.</p>
         </aside>
 
         <section className="chat-main">
           <div className="chat-top">
             <div>
-              <h2>{selectedProject ? `${selectedProject.name} conversation` : "Project conversation"}</h2>
-              <p>Messages refresh every 15 seconds</p>
+              <h2>{selectedProject ? "Public Channel" : "Select Chat"}</h2>
+              <p>{selectedProject?.name ?? "Choose a project or person to open a conversation."}</p>
             </div>
-            <span className="live-dot">Polling</span>
+            {selectedProject ? <div className="chat-actions">{showMessageSearch ? <input className="chat-inline-search" aria-label="Search messages" placeholder="Search messages" value={messageSearch} onChange={(event) => setMessageSearch(event.target.value)} /> : null}<button aria-label="Search messages" onClick={() => { setShowMessageSearch((current) => !current); setMessageSearch(""); }}><Search size={16} /></button><button aria-label="Start audio call" title="Audio call"><Phone size={16} /></button><button aria-label="Start video call" title="Video call"><Video size={16} /></button><button aria-label="More chat actions"><MoreVertical size={16} /></button></div> : null}
           </div>
 
           <div className="message-list">
             {!projectId ? (
               <div className="empty-panel">
                 <MessageCircle size={28} />
-                <h3>Choose a project</h3>
-                <p>Select a project to read and join its conversation.</p>
+                <h3>Select Chat</h3>
+                <p>Select a project channel to read and join its conversation.</p>
               </div>
             ) : messagesQuery.isLoading ? (
               <p className="muted">Loading conversation…</p>
@@ -248,7 +231,7 @@ export function ChatView() {
             <input
               value={body}
               onChange={(event) => setBody(event.target.value)}
-              placeholder="Write a message…"
+              placeholder="Write a message"
               aria-label="Message"
               disabled={!projectId || sending}
             />
