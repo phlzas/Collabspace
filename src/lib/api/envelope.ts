@@ -7,11 +7,21 @@ const fieldErrorSchema = z.object({
   message: z.string(),
 });
 
+const objectMapErrorsSchema = z
+  .record(z.string(), z.array(z.string()))
+  .transform((map): ApiFieldError[] =>
+    Object.entries(map).flatMap(([field, messages]) =>
+      messages.map((message) => ({ field, message })),
+    ),
+  );
+
+const errorsSchema = z.union([z.array(fieldErrorSchema), objectMapErrorsSchema]);
+
 const envelopeShape = {
   success: z.boolean(),
   message: z.string().default(""),
   data: z.unknown().optional(),
-  errors: z.array(fieldErrorSchema).optional(),
+  errors: errorsSchema.optional(),
 } as const;
 
 /**

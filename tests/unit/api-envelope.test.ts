@@ -18,4 +18,9 @@ describe("API envelope", () => {
     expect(() => unwrapEnvelope(envelope)).toThrow(ApiError);
     try { unwrapEnvelope(envelope); } catch (error) { expect(error).toMatchObject({ message: "Invalid input", errors: [{ field: "name" }] }); }
   });
+
+  it("normalizes upstream object-map validation errors", () => {
+    const envelope = parseEnvelope<null>({ success: false, message: "Email or password is incorrect.", data: null, errors: { email: ["Email or password is incorrect."] } });
+    expect(envelope.errors).toEqual([{ field: "email", message: "Email or password is incorrect." }]);
+  });
 });
