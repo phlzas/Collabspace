@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, CalendarDays, Users } from "lucide-react";
-import { PageHeading } from "@/components/common/page-heading";
 import { RecordsTable } from "@/components/common/records-table";
 import { teamsService } from "@/lib/api/services/teams";
 import { pretty, records, workspaceApi } from "@/lib/api/services/workspace";
@@ -35,7 +34,6 @@ export function ProjectOverview() {
   const members = records(payload["members"] ?? payload["team_members"] ?? project["members"]);
   const teams = records(teamsQuery.data);
 
-  const name = pretty(project["name"] ?? `Project ${projectId}`);
   const description = pretty(project["description"]);
   const status = pretty(project["status"] ?? "Active");
   const timeline = pretty(project["due_date"] ?? project["deadline"] ?? project["end_date"] ?? "No deadline");
@@ -43,16 +41,7 @@ export function ProjectOverview() {
 
   return (
     <>
-      <PageHeading
-        eyebrow="PROJECT OVERVIEW"
-        title={name}
-        {...(description === "—" ? {} : { description })}
-        action={
-          <Link className="button-secondary" href="/projects">
-            <ArrowLeft size={16} aria-hidden="true" /> All projects
-          </Link>
-        }
-      />
+      <div className="project-section-actions"><div><span className="eyebrow">PROJECT OVERVIEW</span><h1>Overview</h1></div><Link className="button-secondary" href="/projects"><ArrowLeft size={16} aria-hidden="true" /> All projects</Link></div>
 
       {projectQuery.isError ? (
         <div className="error-panel" role="alert">
@@ -62,7 +51,10 @@ export function ProjectOverview() {
         </div>
       ) : null}
 
-      <div className="detail-stats">
+      <div className="project-overview-grid">
+      <section className="panel project-description-panel"><h2>Description</h2><p>{description === "—" ? "This project brings the team together to plan work, track progress, and share updates." : description}</p></section>
+      <section className="panel project-progress-panel"><h2>Project Progress</h2><div className="project-progress-gauge"><strong>{progressValue(project)}%</strong><span>Project Completed</span></div><div className="project-progress-legend"><span>Pending tasks <b>{pretty(project["pending_tasks"] ?? project["pending_count"] ?? "—")}</b></span><span>In progress <b>{pretty(project["in_progress_tasks"] ?? "—")}</b></span><span>Completed <b>{pretty(project["completed_tasks"] ?? "—")}</b></span></div></section>
+      <div className="detail-stats project-detail-stats">
         <article className="panel">
           <span className="eyebrow">STATUS</span>
           <h3>{status}</h3>
@@ -80,7 +72,7 @@ export function ProjectOverview() {
         </article>
       </div>
 
-      <section className="panel">
+      <section className="panel project-overview-team">
         <div className="section-heading">
           <div>
             <h2>Project team</h2>
@@ -99,6 +91,12 @@ export function ProjectOverview() {
           <RecordsTable rows={members.length > 0 ? members : teams} loading={teamsQuery.isLoading} />
         )}
       </section>
+      </div>
     </>
   );
+}
+
+function progressValue(project: Record<string, unknown>): number {
+  const raw = Number(project["progress"] ?? project["completion"] ?? project["completion_rate"] ?? 0);
+  return Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : 0;
 }
