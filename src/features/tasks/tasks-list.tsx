@@ -2,17 +2,26 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, LayoutList, RefreshCw, Search, Table2 } from "lucide-react";
+import { CalendarDays, Columns3, LayoutList, RefreshCw, Search, Table2 } from "lucide-react";
 import { PageHeading } from "@/components/common/page-heading";
+import { SearchableSelect, type SearchableSelectOption } from "@/components/ui/searchable-select";
 import { tasksService } from "@/lib/api/services/tasks";
 import { records, pretty } from "@/lib/api/services/workspace";
 import { queryKeys } from "@/lib/api/queryKeys";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 
-type View = "list" | "table" | "timeline";
+type View = "kanban" | "list" | "table" | "timeline";
 
 const STATUS_OPTIONS = ["Pending", "In Progress", "In Review", "Completed"] as const;
 const PRIORITY_OPTIONS = ["Low", "Medium", "High", "Critical"] as const;
+const STATUS_FILTER_OPTIONS: readonly SearchableSelectOption[] = [
+  { value: "", label: "All statuses" },
+  ...STATUS_OPTIONS.map((option) => ({ value: option, label: option })),
+];
+const PRIORITY_FILTER_OPTIONS: readonly SearchableSelectOption[] = [
+  { value: "", label: "All priorities" },
+  ...PRIORITY_OPTIONS.map((option) => ({ value: option, label: option })),
+];
 const PER_PAGE = 50;
 
 interface PageData {
@@ -71,7 +80,7 @@ export function TasksList() {
   const search = useDebounce(searchInput, 300);
   const [status, setStatus] = useState("");
   const [priority, setPriority] = useState("");
-  const [view, setView] = useState<View>("list");
+  const [view, setView] = useState<View>("kanban");
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -126,29 +135,24 @@ export function TasksList() {
             />
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <SearchableSelect
               aria-label="Filter by status"
-              className="h-10 rounded-control border border-input bg-surface px-3 text-xs text-foreground"
+              className="w-auto min-w-[140px]"
+              compact
+              options={STATUS_FILTER_OPTIONS}
               value={status}
-              onChange={(event) => setStatus(event.target.value)}
-            >
-              <option value="">All statuses</option>
-              {STATUS_OPTIONS.map((option) => (
-                <option key={option} value={option}>{option}</option>
-              ))}
-            </select>
-            <select
+              onValueChange={setStatus}
+            />
+            <SearchableSelect
               aria-label="Filter by priority"
-              className="h-10 rounded-control border border-input bg-surface px-3 text-xs text-foreground"
+              className="w-auto min-w-[140px]"
+              compact
+              options={PRIORITY_FILTER_OPTIONS}
               value={priority}
-              onChange={(event) => setPriority(event.target.value)}
-            >
-              <option value="">All priorities</option>
-              {PRIORITY_OPTIONS.map((option) => (
-                <option key={option} value={option}>{option}</option>
-              ))}
-            </select>
+              onValueChange={setPriority}
+            />
             <div className="flex items-center rounded-control border border-input bg-surface p-1" role="group" aria-label="View mode">
+              <ViewButton active={view === "kanban"} label="Board" icon={<Columns3 size={15} aria-hidden="true" />} onClick={() => setView("kanban")} />
               <ViewButton active={view === "list"} label="List" icon={<LayoutList size={15} aria-hidden="true" />} onClick={() => setView("list")} />
               <ViewButton active={view === "table"} label="Table" icon={<Table2 size={15} aria-hidden="true" />} onClick={() => setView("table")} />
               <ViewButton active={view === "timeline"} label="Timeline" icon={<CalendarDays size={15} aria-hidden="true" />} onClick={() => setView("timeline")} />
@@ -197,6 +201,13 @@ export function TasksList() {
                 ))}
               </tbody>
             </table>
+          </div>
+        ) : view === "kanban" ? (
+          <div className="kanban-board global-task-board">
+            {STATUS_OPTIONS.map((stage) => {
+              const stageTasks = rows.filter((task) => pretty(task["status"]).toLowerCase().replaceAll("_", " ") === stage.toLowerCase() || (stage === "Pending" && ["to do", "todo"].includes(pretty(task["status"]).toLowerCase())));
+              return <section className="kanban-column" key={stage}><div className="kanban-heading"><span>{stage === "Pending" ? "To-do" : stage === "Completed" ? "Completed Tasks" : stage}</span><b>{stageTasks.length}</b></div>{stageTasks.length === 0 ? <div className="column-empty">No tasks in this stage</div> : stageTasks.map((task, index) => <article className="task-card" key={String(task["id"] ?? index)}><span className={`priority priority-${String(task["priority"] ?? "medium").toLowerCase()}`}>{pretty(task["priority"] ?? "Normal")}</span><h3>{taskTitle(task)}</h3><p>{pretty(task["description"])}</p><div className="task-card-foot"><small>{taskDate(task)}</small><span>{pretty(task["project_name"] ?? task["project"] ?? "Workspace")}</span></div></article>)}</section>;
+            })}
           </div>
         ) : view === "timeline" ? (
           <div className="grid gap-4">
