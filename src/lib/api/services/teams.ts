@@ -21,6 +21,10 @@ export const teamsService = {
     });
   },
 
+  get(id: string): Promise<unknown> {
+    return request<unknown>(`/teams/${encodeURIComponent(id)}`, { mockKey: "teams" });
+  },
+
   assign(projectId: string, teamId: string): Promise<unknown> {
     return request<unknown>(`/projects/${projectId}/teams`, {
       method: "POST",
