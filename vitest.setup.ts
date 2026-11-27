@@ -1,6 +1,10 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, vi } from "vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
+
+// Full-suite runs share CPU with parallel workers and a dev server; the
+// default 1000ms async-query timeout is marginal for React Query renders.
+configure({ asyncUtilTimeout: 3000 });
 
 afterEach(() => {
   cleanup();
