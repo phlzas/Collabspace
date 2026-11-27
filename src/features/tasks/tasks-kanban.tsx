@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { PageHeading } from "@/components/common/page-heading";
+import { Plus } from "lucide-react";
+import { SearchableSelect, type SearchableSelectOption } from "@/components/ui/searchable-select";
 import { tasksService } from "@/lib/api/services/tasks";
 import { records, pretty } from "@/lib/api/services/workspace";
 import { queryKeys } from "@/lib/api/queryKeys";
@@ -14,13 +15,21 @@ import { queryKeys } from "@/lib/api/queryKeys";
  * so a card labelled "In Progress" always PATCHes `status: "In Progress"`.
  */
 const COLUMNS = [
-  { status: "Pending", label: "Pending" },
+  { status: "Pending", label: "To-do" },
   { status: "In Progress", label: "In Progress" },
   { status: "In Review", label: "In Review" },
-  { status: "Completed", label: "Completed" },
+  { status: "Completed", label: "Completed Tasks" },
 ] as const;
 
 type Status = (typeof COLUMNS)[number]["status"];
+
+const STATUS_SELECT_OPTIONS: readonly SearchableSelectOption[] = COLUMNS.map((option) => ({
+  value: option.status,
+  label: option.label,
+}));
+const PRIORITY_OPTIONS: readonly SearchableSelectOption[] = ["Low", "Medium", "High", "Critical"].map(
+  (option) => ({ value: option, label: option }),
+);
 
 const STATUS_ALIASES: Readonly<Record<string, Status>> = {
   "todo": "Pending",
@@ -33,6 +42,22 @@ const STATUS_ALIASES: Readonly<Record<string, Status>> = {
   "done": "Completed",
   "blocked": "In Progress",
 };
+
+function flattenKanban(value: unknown): Record<string, unknown>[] {
+  if (Array.isArray(value)) return records(value);
+  if (value === null || typeof value !== "object") return [];
+  const root = value as Record<string, unknown>;
+  const data = root.data !== null && typeof root.data === "object" ? root.data as Record<string, unknown> : root;
+  const groups: Array<[Status, readonly string[]]> = [["Pending", ["pending", "to_do", "todo"]], ["In Progress", ["in_progress"]], ["In Review", ["in_review"]], ["Completed", ["completed"]]];
+  const columns = data.columns !== null && typeof data.columns === "object" ? data.columns as Record<string, unknown> : data;
+  const grouped = groups.flatMap(([status, keys]) => {
+    const column = keys.map((key) => columns[key]).find((candidate) => candidate !== undefined) ?? columns[status] ?? columns[status.replaceAll(" ", "_")];
+    const rows = Array.isArray(column) ? column : column !== null && typeof column === "object" && Array.isArray((column as Record<string, unknown>).tasks) ? (column as Record<string, unknown>).tasks as unknown[] : [];
+    return rows.flatMap((row) => row !== null && typeof row === "object" ? [{ ...(row as Record<string, unknown>), status: (row as Record<string, unknown>).status ?? status }] : []);
+  });
+  if (grouped.length) return grouped;
+  return records(value);
+}
 
 function normalizeStatus(value: unknown): Status {
   const raw = String(value ?? "").trim().toLowerCase().replaceAll("_", " ").replaceAll("-", " ");
@@ -65,14 +90,25 @@ export function TasksKanban() {
   const { id } = useParams<{ id: string }>();
   const projectId = decodeURIComponent(id);
   const qc = useQueryClient();
+  const [showCreate, setShowCreate] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [priority, setPriority] = useState("Medium");
   const queryKey = [...queryKeys.tasks.all, "kanban", projectId] as const;
 
   const q = useQuery({
     queryKey,
-    queryFn: () => tasksService.kanban(projectId),
+    queryFn: async () => {
+      try {
+        const board = await tasksService.kanban(projectId);
+        if (flattenKanban(board).length) return board;
+      } catch {
+        // Fall back to the documented project_id task filter below.
+      }
+      return tasksService.list(`project_id=${encodeURIComponent(projectId)}&per_page=100`);
+    },
   });
 
-  const rows = useMemo(() => records(q.data), [q.data]);
+  const rows = useMemo(() => flattenKanban(q.data), [q.data]);
 
   const mutation = useMutation({
     mutationFn: ({ taskId, status }: { taskId: string; status: Status }) =>
@@ -103,14 +139,27 @@ export function TasksKanban() {
     mutation.mutate({ taskId: idValue, status });
   }
 
+  async function createTask(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const title = String(form.get("title") ?? "").trim();
+    if (!title) return;
+    setSaving(true);
+    try {
+      await tasksService.create({ project_id: projectId, name: title, description: String(form.get("description") ?? ""), priority: String(form.get("priority") ?? "Medium"), due_date: String(form.get("due_date") ?? "") || undefined, status: "Pending" });
+      toast.success("Task created");
+      setShowCreate(false);
+      await qc.invalidateQueries({ queryKey: queryKeys.tasks.all });
+      await qc.invalidateQueries({ queryKey });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create task");
+    } finally { setSaving(false); }
+  }
+
   return (
     <>
-      <PageHeading
-        eyebrow="PROJECT WORK"
-        title="Tasks"
-        description="Move work forward and keep everyone on the same page."
-      />
-
+      <div className="project-section-actions"><h1>Tasks</h1><button className="button-primary" onClick={() => setShowCreate(true)}><Plus size={16} /> Create Task</button></div>
+      {showCreate ? <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowCreate(false); }}><form className="modal-card" onSubmit={(event) => void createTask(event)}><h2>Create task</h2><label>Title<input name="title" required autoFocus /></label><label>Description<textarea name="description" rows={3} /></label><label>Priority<SearchableSelect name="priority" aria-label="Priority" options={PRIORITY_OPTIONS} value={priority} onValueChange={setPriority} /></label><label>Due date<input name="due_date" type="date" /></label><div className="modal-actions"><button type="button" className="button-quiet" onClick={() => setShowCreate(false)}>Cancel</button><button className="button-primary" disabled={saving}>{saving ? "Creating…" : "Create task"}</button></div></form></div> : null}
       {q.isError ? (
         <div className="error-panel" role="alert">
           <h3>Couldn&apos;t load tasks for this project</h3>
@@ -127,6 +176,7 @@ export function TasksKanban() {
                   <span>{column.label}</span>
                   <b>{tasks.length}</b>
                 </div>
+                <button className="kanban-add-task" onClick={() => setShowCreate(true)}><Plus size={13} /> Add Task</button>
                 {q.isLoading ? (
                   <div className="table-loading" aria-label="Loading tasks">
                     <span /><span /><span />
@@ -145,16 +195,15 @@ export function TasksKanban() {
                         <p>{pretty(task["description"])}</p>
                         <div className="task-card-foot">
                           <small>{pretty(task["due_date"] ?? task["dueDate"] ?? "No due date")}</small>
-                          <select
+                          <SearchableSelect
                             aria-label={`Move ${title} to status`}
+                            className="w-auto min-w-[110px]"
+                            compact
+                            options={STATUS_SELECT_OPTIONS}
                             value={column.status}
                             disabled={mutation.isPending}
-                            onChange={(event) => move(task["id"], event.target.value as Status)}
-                          >
-                            {COLUMNS.map((option) => (
-                              <option key={option.status} value={option.status}>{option.label}</option>
-                            ))}
-                          </select>
+                            onValueChange={(value) => move(task["id"], value as Status)}
+                          />
                         </div>
                       </article>
                     );
