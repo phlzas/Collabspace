@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeading } from "@/components/common/page-heading";
+import { SearchableSelect, type SearchableSelectOption } from "@/components/ui/searchable-select";
 import { permissions } from "@/lib/auth/permissions";
 import { projectsService } from "@/lib/api/services/projects";
 import { records, pretty } from "@/lib/api/services/workspace";
@@ -20,6 +21,23 @@ const SORT_OPTIONS = [
   { value: "oldest", label: "Oldest first" },
   { value: "name", label: "Name A–Z" },
 ] as const;
+const STATUS_SELECT_OPTIONS: readonly SearchableSelectOption[] = STATUS_OPTIONS.map((option) => ({
+  value: option,
+  label: option,
+}));
+const PRIORITY_SELECT_OPTIONS: readonly SearchableSelectOption[] = PRIORITY_OPTIONS.map((option) => ({
+  value: option,
+  label: option,
+}));
+const STATUS_FILTER_OPTIONS: readonly SearchableSelectOption[] = [
+  { value: "", label: "All statuses" },
+  ...STATUS_SELECT_OPTIONS,
+];
+const PRIORITY_FILTER_OPTIONS: readonly SearchableSelectOption[] = [
+  { value: "", label: "All priorities" },
+  ...PRIORITY_SELECT_OPTIONS,
+];
+const SORT_SELECT_OPTIONS: readonly SearchableSelectOption[] = SORT_OPTIONS;
 const PER_PAGE = 10;
 
 interface PageData {
@@ -126,11 +144,11 @@ export function ProjectsList() {
       <PageHeading
         eyebrow="WORKSPACE"
         title="Projects"
-        description="Plan, track, and deliver great work together."
+        description="Browse project timelines, teams, and priorities."
         action={
           canCreate ? (
             <button className="button-primary" onClick={() => setShowCreate(true)}>
-              <Plus size={17} /> New Project
+              <Plus size={17} /> Add Project
             </button>
           ) : undefined
         }
@@ -150,38 +168,30 @@ export function ProjectsList() {
             />
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <SearchableSelect
               aria-label="Filter by status"
-              className="h-10 rounded-control border border-input bg-surface px-3 text-xs text-foreground"
+              className="w-auto min-w-[140px]"
+              compact
+              options={STATUS_FILTER_OPTIONS}
               value={status}
-              onChange={(event) => setStatus(event.target.value)}
-            >
-              <option value="">All statuses</option>
-              {STATUS_OPTIONS.map((option) => (
-                <option key={option} value={option}>{option}</option>
-              ))}
-            </select>
-            <select
+              onValueChange={setStatus}
+            />
+            <SearchableSelect
               aria-label="Filter by priority"
-              className="h-10 rounded-control border border-input bg-surface px-3 text-xs text-foreground"
+              className="w-auto min-w-[140px]"
+              compact
+              options={PRIORITY_FILTER_OPTIONS}
               value={priority}
-              onChange={(event) => setPriority(event.target.value)}
-            >
-              <option value="">All priorities</option>
-              {PRIORITY_OPTIONS.map((option) => (
-                <option key={option} value={option}>{option}</option>
-              ))}
-            </select>
-            <select
+              onValueChange={setPriority}
+            />
+            <SearchableSelect
               aria-label="Sort projects"
-              className="h-10 rounded-control border border-input bg-surface px-3 text-xs text-foreground"
+              className="w-auto min-w-[140px]"
+              compact
+              options={SORT_SELECT_OPTIONS}
               value={sort}
-              onChange={(event) => setSort(event.target.value)}
-            >
-              {SORT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </select>
+              onValueChange={setSort}
+            />
             <button className="icon-button" onClick={() => void q.refetch()} aria-label="Refresh projects">
               <RefreshCw size={16} aria-hidden="true" />
             </button>
@@ -209,10 +219,13 @@ export function ProjectsList() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Priority</th>
+                  <th scope="col">Project Name</th>
+                  <th scope="col">Start Date</th>
                   <th scope="col">Deadline</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Files</th>
+                  <th scope="col">Teams</th>
+                  <th scope="col">Priority</th>
                   {canDelete ? <th scope="col">Actions</th> : null}
                 </tr>
               </thead>
@@ -227,9 +240,12 @@ export function ProjectsList() {
                         {pretty(row.name)}
                       </Link>
                     </td>
-                    <td>{pretty(row.status)}</td>
-                    <td>{pretty(row.priority)}</td>
+                    <td>{pretty(row.start_date ?? row.startDate)}</td>
                     <td>{pretty(row.deadline ?? row.due_date)}</td>
+                    <td><span className={`project-status status-${String(row.status ?? "").toLowerCase().replaceAll(" ", "-")}`}>{pretty(row.status)}</span></td>
+                    <td>{Array.isArray(row.files) ? row.files.length : pretty(row.file_count ?? row.files_count ?? "—")}</td>
+                    <td>{Array.isArray(row.teams) ? row.teams.length : pretty(row.team_count ?? "—")}</td>
+                    <td><span className={`project-priority priority-${String(row.priority ?? "").toLowerCase()}`}>{pretty(row.priority)}</span></td>
                     {canDelete ? (
                       <td>
                         <button
@@ -285,7 +301,7 @@ function CreateProjectDialog({ onClose }: { readonly onClose: () => void }) {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = name.trim();
-    if (trimmed === "") return;
+    if (trimmed === "" || priority === "" || status === "") return;
     setSaving(true);
     try {
       await projectsService.create({
@@ -344,23 +360,21 @@ function CreateProjectDialog({ onClose }: { readonly onClose: () => void }) {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label>
             Priority
-            <select
-              className="h-10 w-full rounded-control border border-input bg-surface px-3 text-sm text-foreground"
+            <SearchableSelect
+              aria-label="Priority"
+              options={PRIORITY_SELECT_OPTIONS}
               value={priority}
-              onChange={(event) => setPriority(event.target.value)}
-            >
-              {PRIORITY_OPTIONS.map((option) => <option key={option}>{option}</option>)}
-            </select>
+              onValueChange={setPriority}
+            />
           </label>
           <label>
             Status
-            <select
-              className="h-10 w-full rounded-control border border-input bg-surface px-3 text-sm text-foreground"
+            <SearchableSelect
+              aria-label="Status"
+              options={STATUS_SELECT_OPTIONS}
               value={status}
-              onChange={(event) => setStatus(event.target.value)}
-            >
-              {STATUS_OPTIONS.map((option) => <option key={option}>{option}</option>)}
-            </select>
+              onValueChange={setStatus}
+            />
           </label>
         </div>
         <div className="modal-actions">
