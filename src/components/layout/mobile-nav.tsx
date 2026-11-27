@@ -1,6 +1,6 @@
 "use client";
 
-import { Files, FolderKanban, LayoutDashboard, ListTodo, MessageCircle, Video } from "lucide-react";
+import { FolderKanban, LayoutDashboard, ListTodo, MessageCircle, Video, ChartNoAxesCombined } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -10,7 +10,7 @@ const nav = [
   ["Tasks", "/tasks", ListTodo],
   ["Chats", "/chats", MessageCircle],
   ["Meetings", "/meetings", Video],
-  ["Files", "/files", Files],
+  ["Reports", "/reports", ChartNoAxesCombined],
 ] as const;
 
 /**
