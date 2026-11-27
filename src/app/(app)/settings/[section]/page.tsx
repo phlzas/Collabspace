@@ -5,17 +5,13 @@ import { PageHeading } from "@/components/common/page-heading";
 import {
   AiForm,
   AuditSection,
-  ChatForm,
   isSectionKey,
-  MeetingsForm,
-  NotificationsForm,
   PasswordForm,
   ProfileForm,
   RoleGuard,
   sections,
   SettingsNav,
   UsersSection,
-  WorkspaceForm,
   type SectionKey,
 } from "@/features/settings";
 
@@ -29,14 +25,6 @@ function SectionContent({ section }: { readonly section: SectionKey }) {
       return <ProfileForm />;
     case "password":
       return <PasswordForm />;
-    case "notifications":
-      return <NotificationsForm />;
-    case "workspace":
-      return <WorkspaceForm />;
-    case "meetings":
-      return <MeetingsForm />;
-    case "chat":
-      return <ChatForm />;
     case "users":
       return <UsersSection />;
     case "ai":

@@ -3,10 +3,6 @@ import type { PermissionAction } from "@/lib/auth/permissions";
 export const sectionKeys = [
   "profile",
   "password",
-  "notifications",
-  "workspace",
-  "meetings",
-  "chat",
   "users",
   "ai",
   "audit",
@@ -28,22 +24,6 @@ export const sections: Readonly<Record<SectionKey, SectionConfig>> = {
   password: {
     title: "Password",
     description: "Change the password used to sign in to Collabspace.",
-  },
-  notifications: {
-    title: "Notifications",
-    description: "Choose which events reach you and through which channel.",
-  },
-  workspace: {
-    title: "Workspace settings",
-    description: "Configure workspace identity, visibility, and membership defaults.",
-  },
-  meetings: {
-    title: "Meeting preferences",
-    description: "Set defaults for every meeting you create or join.",
-  },
-  chat: {
-    title: "Chat preferences",
-    description: "Control how messages are composed and displayed.",
   },
   users: {
     title: "User management",
