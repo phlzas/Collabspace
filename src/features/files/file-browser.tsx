@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { PageHeading } from "@/components/common/page-heading";
 import { Progress } from "@/components/ui/progress";
+import { SearchableSelect, type SearchableSelectOption } from "@/components/ui/searchable-select";
 import { filesService } from "@/lib/api/services/files";
 import { projectsService } from "@/lib/api/services/projects";
 import { records } from "@/lib/api/services/workspace";
@@ -65,6 +66,14 @@ export function FileBrowser({ projectId }: { projectId?: string }) {
       .map((row) => ({ id: String(row.id ?? ""), name: String(row.name ?? `Project ${String(row.id ?? "")}`) }))
       .filter((project) => project.id.length > 0);
   }, [projectsQuery.data]);
+
+  const projectOptions = useMemo<readonly SearchableSelectOption[]>(
+    () => [
+      { value: "", label: "All Projects" },
+      ...projects.map((project) => ({ value: String(project.id), label: project.name })),
+    ],
+    [projects],
+  );
 
   const activeProject = projectId || filterProject;
 
@@ -158,11 +167,7 @@ export function FileBrowser({ projectId }: { projectId?: string }) {
 
   return (
     <>
-      <PageHeading
-        eyebrow={projectId ? "PROJECT WORKSPACE" : "WORKSPACE"}
-        title={title}
-        description={projectId ? "Browse and share files for this project." : "Find and manage the documents your teams have shared."}
-      />
+      {projectId ? <div className="project-section-actions"><h1>Files</h1><span className="muted">Browse and share project documents.</span></div> : <PageHeading eyebrow="WORKSPACE" title={title} description="Find and manage the documents your teams have shared." />}
       <section className="file-browser panel">
         <div className="file-toolbar">
           <label className="file-search">
@@ -175,17 +180,14 @@ export function FileBrowser({ projectId }: { projectId?: string }) {
             />
           </label>
           {!projectId && (
-            <select
+            <SearchableSelect
               aria-label="Filter by project"
-              className="file-project-select"
+              className="w-auto min-w-[150px]"
+              compact
+              options={projectOptions}
               value={filterProject}
-              onChange={(event) => setFilterProject(event.target.value)}
-            >
-              <option value="">All Projects</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>{project.name}</option>
-              ))}
-            </select>
+              onValueChange={setFilterProject}
+            />
           )}
           <button className="button-primary" onClick={() => input.current?.click()}>
             <Upload size={15} /> Upload File <span>+</span>
