@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { AlertCircle, MessageSquareText, Send, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -50,6 +51,7 @@ export function AskAiPanel() {
     <section className="panel dashboard-assistant-panel">
       <div className="section-heading">
         <div><h2>Ask AI</h2><p>Get help with your workspace</p></div>
+        <Link href="/assistant" className="assistant-open-link">Open assistant</Link>
         <span className="assistant-icon"><Sparkles size={17} aria-hidden="true" /></span>
       </div>
       <form className="assistant-form" onSubmit={submit}>
