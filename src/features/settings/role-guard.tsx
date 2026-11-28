@@ -1,12 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ShieldAlert } from "lucide-react";
+import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authService } from "@/lib/api/services/auth";
+import { ApiError } from "@/lib/api/errors";
 import { queryKeys } from "@/lib/api/queryKeys";
+import { redirectToLogin } from "@/lib/auth/client-redirect";
 import { permissions, type PermissionAction } from "@/lib/auth/permissions";
 
 export interface RoleGuardProps {
@@ -20,6 +22,7 @@ export interface RoleGuardProps {
  * single authorization module for a decision; it never mutates either one.
  */
 export function RoleGuard({ action, label, children }: RoleGuardProps) {
+  const router = useRouter();
   const session = useQuery({
     queryKey: queryKeys.auth.session(),
     queryFn: () => authService.session(),
@@ -36,14 +39,20 @@ export function RoleGuard({ action, label, children }: RoleGuardProps) {
   }
 
   if (session.isError) {
+    const status = session.error instanceof ApiError ? session.error.status : 0;
+    if (status === 401 || status === 503) {
+      if (typeof window !== "undefined") {
+        redirectToLogin(status === 401 ? "session-expired" : "session-unavailable", {
+          navigate: (url) => router.replace(url),
+          reset: status === 401,
+        });
+      }
+      return null;
+    }
     return (
       <ErrorState
-        title="Access check unavailable"
-        message={
-          session.error instanceof Error
-            ? session.error.message
-            : "The session could not be verified. Try again."
-        }
+        title="Access check failed"
+        message={`We couldn't verify access to ${label}. Try again.`}
         onRetry={() => {
           void session.refetch();
         }}
@@ -53,13 +62,14 @@ export function RoleGuard({ action, label, children }: RoleGuardProps) {
 
   const user = session.data?.user ?? null;
   if (!permissions.can(user, action)) {
-    return (
-      <div className="error-panel" role="alert">
-        <ShieldAlert className="mx-auto mb-3 h-6 w-6 text-destructive" aria-hidden="true" />
-        <h3>Access restricted</h3>
-        <p>Your workspace role does not allow access to {label}.</p>
-      </div>
-    );
+    if (typeof window !== "undefined") {
+      redirectToLogin("insufficient-role", {
+        redirectTo: null,
+        navigate: (url) => router.replace(url),
+        reset: false,
+      });
+    }
+    return null;
   }
 
   return <>{children}</>;
