@@ -88,7 +88,7 @@ export async function installApiStubs(page: Page): Promise<void> {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      // The middleware only needs a token cookie to allow the protected routes.
+      // The mock upstream validates this token for server-side route guards.
       headers: { "set-cookie": `${TOKEN_COOKIE}=e2e-token; Path=/; HttpOnly; SameSite=Lax` },
       body: JSON.stringify(envelope(sessionUser)),
     });
