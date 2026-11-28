@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { ROLE_COOKIE, TOKEN_COOKIE, upstreamUrl } from "@/lib/api/config";
+import { TOKEN_COOKIE, upstreamUrl } from "@/lib/api/config";
 import { parseEnvelope } from "@/lib/api/envelope";
-import { authCookieOptions, parseUserFromUnknown, roleCookieOptions } from "@/lib/auth/session";
+import { authCookieOptions, parseUserFromUnknown } from "@/lib/auth/session";
 import type { LoginCredentials, LoginResult } from "@/types/api";
 
 const credentialsSchema = z.object({
@@ -95,6 +95,5 @@ export async function POST(request: NextRequest) {
   });
   const remember = credentials.remember === true;
   response.cookies.set(TOKEN_COOKIE, loginData.token, authCookieOptions(remember));
-  response.cookies.set(ROLE_COOKIE, loginData.user.role, roleCookieOptions(remember));
   return response;
 }
