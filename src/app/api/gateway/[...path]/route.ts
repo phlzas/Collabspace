@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { API_BASE_URL, API_PREFIX, TOKEN_COOKIE } from "@/lib/api/config";
+import { API_BASE_URL, API_PREFIX, ROLE_COOKIE, TOKEN_COOKIE } from "@/lib/api/config";
 import type { HttpMethod } from "@/types/api";
 
 export interface ForwardRequestInput {
@@ -45,14 +45,21 @@ async function forward(request: NextRequest, context: RouteContext, method: Http
   const { path } = await context.params;
   const route = path.join("/");
   const isPublicAuthPath =
-    route === "auth/register" || route === "auth/social/google/redirect";
+    route === "auth/register" ||
+    route === "auth/social/google/redirect" ||
+    route === "auth/forgot-password" ||
+    route === "auth/verify-reset-otp" ||
+    route === "auth/reset-password";
 
   const token = request.cookies.get(TOKEN_COOKIE)?.value ?? null;
   if (!isPublicAuthPath && (token === null || token.length === 0)) {
-    return NextResponse.json(
-      { success: false, message: "Unauthorized", data: null },
-      { status: 401 },
+    const response = new NextResponse(
+      JSON.stringify({ success: false, message: "Unauthorized", data: null }),
+      { status: 401, headers: { "Content-Type": "application/json" } },
     );
+    response.cookies.delete(TOKEN_COOKIE);
+    response.cookies.delete(ROLE_COOKIE);
+    return response;
   }
 
   const contentType = request.headers.get("content-type");
@@ -92,10 +99,15 @@ async function forward(request: NextRequest, context: RouteContext, method: Http
 
   const responseHeaders = new Headers();
   responseHeaders.set("Content-Type", upstream.headers.get("content-type") ?? "application/json");
-  return new NextResponse(upstream.body, {
+  const response = new NextResponse(upstream.body, {
     status: upstream.status,
     headers: responseHeaders,
   });
+  if (!isPublicAuthPath && upstream.status === 401) {
+    response.cookies.delete(TOKEN_COOKIE);
+    response.cookies.delete(ROLE_COOKIE);
+  }
+  return response;
 }
 
 export function GET(request: NextRequest, context: RouteContext) {
