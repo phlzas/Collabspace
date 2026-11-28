@@ -1,9 +1,11 @@
+import "server-only";
 import { cookies } from "next/headers";
-import { z } from "zod";
+import { cache } from "react";
 import { TOKEN_COOKIE } from "@/lib/api/config";
 import type { SessionPayload } from "@/types/api";
-import type { User } from "@/types/entities";
-import { parseRole } from "./roles";
+import { verifySessionToken } from "./verify-session";
+
+export { parseUserFromUnknown } from "./user";
 
 export interface AuthCookies {
   readonly token: string | null;
@@ -18,36 +20,14 @@ export function anonymousSession(): SessionPayload {
   return { authenticated: false, user: null, role: null };
 }
 
-const userSchema = z
-  .object({
-    id: z.union([z.string(), z.number()]).transform(String),
-    name: z.string().default(""),
-    email: z.string().default(""),
-    role: z.string().default("Team Member").transform((value) => parseRole(value) ?? "Team Member"),
-    avatar: z.string().nullable().optional(),
-    avatar_url: z.string().nullable().optional(),
-    is_project_creator: z.boolean().optional(),
-    is_team_lead: z.boolean().optional(),
-  })
-  .transform((raw): User => ({
-    id: raw.id,
-    name: raw.name,
-    email: raw.email,
-    role: raw.role,
-    ...(raw.avatar !== undefined && raw.avatar !== null
-      ? { avatarUrl: raw.avatar }
-      : raw.avatar_url !== undefined && raw.avatar_url !== null
-        ? { avatarUrl: raw.avatar_url }
-        : {}),
-    ...(raw.is_project_creator === true ? { isProjectCreator: true } : {}),
-    ...(raw.is_team_lead === true ? { isTeamLead: true } : {}),
-  }));
+export const getServerSessionVerification = cache(async () =>
+  verifySessionToken((await getAuthCookies()).token),
+);
 
-/** Boundary parser for upstream user payloads. Returns null when unusable. */
-export function parseUserFromUnknown(value: unknown): User | null {
-  const result = userSchema.safeParse(value);
-  return result.success ? result.data : null;
-}
+export const getServerSession = cache(async (): Promise<SessionPayload> => {
+  const verification = await getServerSessionVerification();
+  return verification.status === "valid" ? verification.session : anonymousSession();
+});
 
 export function authCookieOptions(remember: boolean) {
   return {

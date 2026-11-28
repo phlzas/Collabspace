@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseUserFromUnknown } from "@/lib/auth/session";
+import { parseUserFromUnknown } from "@/lib/auth/user";
 
 describe("parseUserFromUnknown", () => {
   it("accepts a team member profile with a null avatar URL", () => {
