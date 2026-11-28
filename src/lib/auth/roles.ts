@@ -29,6 +29,12 @@ export function parseRole(value: string | undefined): Role | null {
   return ROLE_ALIASES[value.trim().toLowerCase()] ?? null;
 }
 
+export const PUBLIC_AUTH_PATHS = ["/login", "/signup", "/forgot-password"] as const;
+
+export function isPublicAuthPath(pathname: string): boolean {
+  return PUBLIC_AUTH_PATHS.some((path) => path === pathname);
+}
+
 export interface RouteGate {
   readonly prefix: string;
   readonly roles: readonly Role[];
@@ -39,9 +45,7 @@ export const ROLE_GATES: readonly RouteGate[] = [
   { prefix: "/settings/users", roles: ["Administrator"] },
   { prefix: "/settings/ai", roles: ["Administrator"] },
   { prefix: "/settings/audit", roles: ["Administrator", "Project Manager"] },
-  { prefix: "/settings/team", roles: ["Administrator", "Project Manager"] },
   { prefix: "/reports", roles: ["Administrator", "Project Manager"] },
-  { prefix: "/meetings", roles: ["Administrator", "Project Manager", "Team Member"] },
 ];
 
 export interface RouteAccess {
@@ -64,7 +68,7 @@ export function resolveRouteAccess(pathname: string, role: Role | null): RouteAc
 }
 
 export function isProtectedPath(pathname: string): boolean {
-  if (pathname === "/login" || pathname === "/signup") return false;
+  if (isPublicAuthPath(pathname)) return false;
   if (pathname.startsWith("/api/") || pathname.startsWith("/_next/")) return false;
   if (pathname.includes(".")) return false;
   return true;
