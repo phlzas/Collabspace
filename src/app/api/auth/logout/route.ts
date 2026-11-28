@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ROLE_COOKIE, TOKEN_COOKIE } from "@/lib/api/config";
+import { TOKEN_COOKIE } from "@/lib/api/config";
 
 export async function POST() {
   const response = NextResponse.json({
@@ -8,6 +8,5 @@ export async function POST() {
     data: null,
   });
   response.cookies.delete(TOKEN_COOKIE);
-  response.cookies.delete(ROLE_COOKIE);
   return response;
 }
