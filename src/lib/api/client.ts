@@ -1,8 +1,32 @@
-import type { ApiRequestOptions } from "@/types/api";
+import { redirectToLogin } from "@/lib/auth/client-redirect";
+import type { ApiEnvelope, ApiRequestOptions } from "@/types/api";
 import { isMockEnabled } from "./config";
 import { parseEnvelope, unwrapEnvelope } from "./envelope";
 import { ApiError } from "./errors";
 import { getFixture } from "./mocks/fixtures/core";
+
+const AUTH_ENDPOINTS: ReadonlySet<string> = new Set([
+  "auth/login",
+  "auth/session",
+  "auth/logout",
+  "auth/register",
+  "auth/social/google/redirect",
+  "auth/forgot-password",
+  "auth/verify-reset-otp",
+  "auth/reset-password",
+]);
+
+export function isAuthEndpoint(endpoint: string): boolean {
+  const path = endpoint.replace(/[?#].*$/u, "");
+  const trimmed = path.endsWith("/") ? path.slice(0, -1) : path;
+  const normalized = trimmed
+    .replace(/^\/api\/gateway\//u, "")
+    .replace(/^\/gateway\//u, "")
+    .replace(/^\/api\/v1\//u, "")
+    .replace(/^\/api\//u, "")
+    .replace(/^\//u, "");
+  return AUTH_ENDPOINTS.has(normalized);
+}
 
 /** Normalize any caller path to the local gateway namespace. */
 export function toGatewayPath(endpoint: string): string {
@@ -35,6 +59,13 @@ function buildInit(options: ApiRequestOptions): RequestInit {
   };
 }
 
+function handleUnauthorized(status: number, endpoint: string, error: ApiError): ApiError {
+  if (status === 401 && !isAuthEndpoint(endpoint)) {
+    redirectToLogin("session-expired");
+  }
+  return error;
+}
+
 /**
  * The single typed gateway for every client-side API call.
  * It never sees a token: the gateway route injects the Bearer credential.
@@ -64,12 +95,30 @@ export async function request<T>(
   }
 
   const payload: unknown = await response.json().catch((cause: unknown) => {
-    throw new ApiError(response.status, "Invalid JSON response", [], cause);
+    throw handleUnauthorized(
+      response.status,
+      endpoint,
+      new ApiError(response.status, "Invalid JSON response", [], cause),
+    );
   });
 
-  const envelope = parseEnvelope<T>(payload);
+  let envelope: ApiEnvelope<T>;
+  try {
+    envelope = parseEnvelope<T>(payload);
+  } catch (cause) {
+    const error =
+      cause instanceof ApiError
+        ? new ApiError(response.status, cause.message, cause.errors, cause)
+        : new ApiError(response.status, "Malformed API response", [], cause);
+    throw handleUnauthorized(response.status, endpoint, error);
+  }
+
   if (!response.ok || !envelope.success) {
-    throw ApiError.fromEnvelope(response.status, envelope);
+    throw handleUnauthorized(
+      response.status,
+      endpoint,
+      ApiError.fromEnvelope(response.status, envelope),
+    );
   }
   return envelope.data;
 }
