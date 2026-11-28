@@ -1,28 +1,46 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { z } from "zod";
 import { GoogleSignIn } from "@/components/auth/google-sign-in";
+import {
+  redirectReasonFromSearch,
+  safeRedirectTarget,
+  type AuthRedirectReason,
+} from "@/lib/auth/redirect";
 
 const schema = z.object({ email: z.string().email(), password: z.string().min(1) });
 
-/** Only same-origin absolute paths are safe navigation targets. */
-function safeRedirectTarget(value: string | null): string {
-  if (value === null || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) {
-    return "/";
-  }
-  return value;
-}
+const REASON_MESSAGES: Record<AuthRedirectReason, string> = {
+  "auth-required": "Sign in to continue to that page.",
+  "session-expired": "Your session expired. Sign in again to continue.",
+  "session-unavailable": "We couldn't verify your session. Sign in to try again.",
+  "insufficient-role": "Your account doesn't have access to that page. Sign in with an authorized account.",
+};
 
 function LoginForm() {
   const router = useRouter();
   const query = useSearchParams();
+  const [origin, setOrigin] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
+
+  const redirectTarget =
+    origin === "" ? "/" : (safeRedirectTarget(query.get("redirectTo"), origin) ?? "/");
+  const signupHref =
+    redirectTarget === "/"
+      ? "/signup"
+      : `/signup?redirectTo=${encodeURIComponent(redirectTarget)}`;
+  const reason = redirectReasonFromSearch(query.toString());
+  const notice = reason === null ? null : REASON_MESSAGES[reason];
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -41,8 +59,7 @@ function LoginForm() {
       });
       const data = await res.json() as { success?: boolean; message?: string };
       if (!res.ok || !data.success) throw new Error(data.message ?? "Unable to sign in.");
-      router.replace(safeRedirectTarget(query.get("redirectTo")));
-      router.refresh();
+      router.replace(safeRedirectTarget(query.get("redirectTo"), origin) ?? "/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in.");
     } finally {
@@ -55,6 +72,7 @@ function LoginForm() {
       <span className="eyebrow">WELCOME BACK</span>
       <h2>Sign in to your workspace</h2>
       <p className="muted">Enter your details to continue to CollabSpace.</p>
+      {notice !== null && <p className="muted" role="status">{notice}</p>}
       <GoogleSignIn />
       <div className="auth-divider"><span>or sign in with email</span></div>
       <form onSubmit={(e) => void submit(e)} className="form-stack">
@@ -73,7 +91,7 @@ function LoginForm() {
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="button-primary full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       </form>
-      <p className="auth-bottom">New to CollabSpace? <Link href="/signup">Create an account</Link></p>
+      <p className="auth-bottom">New to CollabSpace? <Link href={signupHref}>Create an account</Link></p>
     </div>
   );
 }

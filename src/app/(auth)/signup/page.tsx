@@ -1,15 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { GoogleSignIn } from "@/components/auth/google-sign-in";
+import { safeRedirectTarget } from "@/lib/auth/redirect";
 
 type RegisterResponse = { success?: boolean; message?: string; errors?: Record<string, string[]> };
 
-export default function SignupPage() {
+function SignupForm() {
+  const query = useSearchParams();
+  const [origin, setOrigin] = useState("");
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
+
+  const redirectTarget =
+    origin === "" ? "/" : (safeRedirectTarget(query.get("redirectTo"), origin) ?? "/");
+  const signInHref =
+    redirectTarget === "/"
+      ? "/login"
+      : `/login?redirectTo=${encodeURIComponent(redirectTarget)}`;
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,6 +75,14 @@ export default function SignupPage() {
       {message && <p className={isError ? "form-error" : "form-success"} role={isError ? "alert" : "status"}>{message}</p>}
       <button className="button-primary full" disabled={busy}>{busy ? "Creating…" : "Create account"}</button>
     </form>
-    <p className="auth-bottom">Already have an account? <Link href="/login">Sign in</Link></p>
+    <p className="auth-bottom">Already have an account? <Link href={signInHref}>Sign in</Link></p>
   </div>;
+}
+
+export default function SignupPage() {
+  return (
+    <Suspense fallback={null}>
+      <SignupForm />
+    </Suspense>
+  );
 }
